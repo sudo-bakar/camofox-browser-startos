@@ -35,8 +35,8 @@ the access key described below.
        https://<your-camofox-address>/tabs
      ```
 
-That is the whole setup. The browser launches on the first tab request and
-shuts itself down when idle.
+That is the whole setup. The browser pre-warms at startup and shuts itself
+down when idle.
 
 ## Using Camofox Browser
 
@@ -66,4 +66,6 @@ it by filename.
 
 Interactive VNC login and the noVNC/desktop views are not enabled in this
 package — Camofox is headless-only. Crash telemetry is disabled. Session
-traces are not backed up.
+traces are not backed up. The browser warms up in the background at startup
+or after a restart; if the first request fails, wait up to about a minute,
+then retry.

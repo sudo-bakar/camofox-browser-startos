@@ -13,13 +13,15 @@ export const manifest = setupManifest({
   volumes: ['main'],
   images: {
     'camofox-browser': {
-      source: { dockerTag: 'ghcr.io/jo-inc/camofox-browser:1.14.0' },
+      source: {
+        dockerTag:
+          'ghcr.io/jo-inc/camofox-browser:1.19.0@sha256:49f8e02f9fb0e191b406845482745efc72f835db06789e3a34e77a6ff1497046',
+      },
       arch: ['x86_64', 'aarch64'],
     },
   },
-  // The Camoufox (Firefox) engine launches lazily, but once it does it is a
-  // full browser; 2 GB is a sane lower bound, matching other browser-based
-  // packages.
+  // The Camoufox (Firefox) engine pre-warms at startup and is a full browser;
+  // 2 GB is a sane lower bound, matching other browser-based packages.
   hardwareRequirements: {
     ram: 2 * 1024 ** 3,
   },

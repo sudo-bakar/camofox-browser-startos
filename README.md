@@ -13,7 +13,8 @@ Camofox Browser serves a REST API over an anti-detection Camoufox (Firefox)
 engine so AI agents can open tabs, read accessibility snapshots, click, type,
 and screenshot real pages. This package wraps the upstream
 [ghcr.io/jo-inc/camofox-browser](https://github.com/jo-inc/camofox-browser)
-image, pins it by tag, and gates the API behind a generated bearer key.
+image, pins it by tag and multi-architecture digest, and gates the API behind a
+generated bearer key.
 
 ---
 
@@ -35,10 +36,11 @@ image, pins it by tag, and gates the API behind a generated bearer key.
 
 ## Image and Container Runtime
 
-The upstream multi-arch image (`ghcr.io/jo-inc/camofox-browser`, tag pinned in
-the manifest) is used unmodified. It is Debian-trixie-based with the Camoufox
-binary, yt-dlp, and the `persistence`/`youtube` plugins baked in at build time.
-`x86_64` and `aarch64` are targeted.
+The upstream multi-arch image (`ghcr.io/jo-inc/camofox-browser`, tag and digest
+pinned in the manifest) is used unmodified. It is Debian-trixie-based with the
+Camoufox binary, yt-dlp, and the `persistence`/`youtube` plugins baked in at
+build time. `x86_64` and `aarch64` are targeted. The published image is built
+from upstream's `Dockerfile.ci` and runs as root with home `/root`.
 
 One subcontainer runs, the whole service:
 
@@ -81,10 +83,11 @@ One interface:
 
 - **`api`** (type `api`, port `9377`, HTTP) — the Camofox REST API. Marked
   masked. The StartOS reverse proxy enforces `Authorization: Bearer <accessKey>`
-  at the edge (`addSsl.auth`, bearer) before any request reaches the container;
-  the same key is also passed to Camofox as `CAMOFOX_ACCESS_KEY`, so the
-  application itself enforces it for anything that reaches it without the
-  proxy.
+  at the edge (`proxy.auth`, bearer) on every address published for the
+  interface, both plain-HTTP and TLS, before any request reaches the container,
+  `/health` included; the same key is also passed to Camofox as
+  `CAMOFOX_ACCESS_KEY`, so the application itself enforces it for anything that
+  reaches it without the proxy.
 
 ## Installation and First-Run Flow
 
@@ -92,9 +95,10 @@ Install completes without user interaction. During install init the package
 generates a 64-character `CAMOFOX_ACCESS_KEY` and stores it. Init re-seeds the
 key any time it is missing, so the API never comes up unauthenticated. The
 daemon starts immediately with that key, with crash telemetry hardcoded off.
-The browser engine launches lazily on first tab request and shuts down after
-its idle timeout. (`/health` is exempt from the in-container access key, but
-the proxy edge gates it like every other route — send the key.)
+The browser engine pre-warms at startup and shuts down after its idle
+timeout. (`/health` is exempt from the in-container access key, but the proxy
+gates it like every other route on every published address, plain HTTP
+included — send the key.)
 
 ## Actions
 
@@ -118,13 +122,18 @@ are always available.
 
 One daemon readiness check, **Browser API**:
 
-- Probes `GET http://127.0.0.1:9377/health` inside the container. Success means
-  the Node server is up and the Camoufox engine reports connected. A failure
-  means the process crashed, is still starting, or the Firefox engine cannot
-  launch — check the service logs for `camoufox launched` vs an error line.
-  The probe needs no auth: it runs in-container, where `/health` is exempt
-  from the access key (the TLS edge still gates `/health`; agents polling it
-  externally must send the key).
+- Probes `GET http://127.0.0.1:9377/health` inside the container and succeeds
+  only on a 2xx answer. Readiness therefore means the API is answering — the
+  Node server is up and not reporting recovery. It does not mean the engine is
+  connected: `/health` answers 200 with `browserConnected: false` while the
+  engine is idle-stopped or still starting, and answers 503 while recovering.
+  A non-2xx answer reports the service as not ready without stopping the
+  daemon. A connection failure means the process crashed or is still starting,
+  and a 503 means it is recovering — check the service logs for
+  `camoufox launched` vs an error line. The probe needs no auth: it runs
+  in-container, where `/health` is exempt from the access key; every address
+  StartOS publishes for the interface gates `/health` at the proxy, so agents
+  polling it externally must send the key.
 
 ## Backups and Restore
 
@@ -151,6 +160,11 @@ to dependent agents after a restore to a new box.
 4. **Session traces are not backed up** and are swept per upstream TTL.
 5. **Proxy + GeoIP is not configured** by the package; set the `PROXY_*`
    variables through Camofox config if needed (not exposed as StartOS config).
+6. **The browser pre-warms at startup and fetches its default UBlock Origin
+   addon on every container start or restart.** Until that warm-up completes
+   (it can take up to about a minute), the first `POST /tabs` can return 500
+   even while readiness reports `/health` 200 with `browserConnected: false`;
+   retry with backoff.
 
 ---
 
@@ -158,7 +172,7 @@ to dependent agents after a restore to a new box.
 
 ```yaml
 package_id: camofox-browser
-image: ghcr.io/jo-inc/camofox-browser # never a tag
+image: ghcr.io/jo-inc/camofox-browser # pinned by index digest
 architectures: [x86_64, aarch64]
 subcontainers: [camofox-browser]
 volumes:
