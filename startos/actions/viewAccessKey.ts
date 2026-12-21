@@ -33,6 +33,7 @@ export const viewAccessKey = sdk.Action.withoutInput(
         masked: true,
         copyable: true,
         qr: false,
+        launchable: false,
       },
     }
   },

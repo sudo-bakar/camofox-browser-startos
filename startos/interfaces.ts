@@ -12,7 +12,7 @@ export const setInterfaces = sdk.setupInterfaces(async ({ effects }) => {
   const origin = await multi.bindPort(apiPort, {
     protocol: 'http',
     preferredExternalPort: apiPort,
-    addSsl: {
+    proxy: {
       auth: {
         type: 'bearer',
         tokens: accessKey ? [accessKey] : [],

@@ -16,19 +16,19 @@ export const main = sdk.setupMain(async ({ effects }) => {
   // ephemeral filesystem: they are transient and can be large.
   const mounts = sdk.Mounts.of()
     .mountVolume({
-      volumeId: 'main',
+      volume: sdk.volumes.main,
       subpath: 'profiles',
       mountpoint: '/root/.camofox/profiles',
       readonly: false,
     })
     .mountVolume({
-      volumeId: 'main',
+      volume: sdk.volumes.main,
       subpath: 'cookies',
       mountpoint: '/root/.camofox/cookies',
       readonly: false,
     })
     .mountVolume({
-      volumeId: 'main',
+      volume: sdk.volumes.main,
       subpath: 'uploads',
       mountpoint: '/root/.camofox/uploads',
       readonly: false,
@@ -56,6 +56,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
           effects,
           `http://127.0.0.1:${apiPort}/health`,
           {
+            accept: (r) => r.ok,
             successMessage: i18n('The API is ready'),
             errorMessage: i18n('The API is not ready'),
           },
